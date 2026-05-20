@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLB Morning Aggregator</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+*{margin:0;padding:0;box-sizing:border-box;}
+
+:root{
+  --bg:#06080a;
+  --surface:#0c0f12;
+  --surface2:#111518;
+  --border:#1a2028;
+  --border-bright:#253040;
+  --text:#e8edf2;
+  --muted:#3d5060;
+  --accent:#e8ff00;
+  --accent-dim:rgba(232,255,0,0.07);
+  --red:#ff3d5a;
+  --red-dim:rgba(255,61,90,0.1);
+  --green:#00e5a0;
+  --green-dim:rgba(0,229,160,0.08);
+  --blue:#4da6ff;
+  --blue-dim:rgba(77,166,255,0.08);
+  --amber:#ffb700;
+  --amber-dim:rgba(255,183,0,0.08);
+  --purple:#b388ff;
+}
+
+html,body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;}
+
+/* Noise texture */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events:none;z-index:999;opacity:0.4;
+}
+
+.app{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+
+/* SIDEBAR */
+.sidebar{
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  padding:0;
+  display:flex;
+  flex-direction:column;
+  position:sticky;
+  top:0;
+  height:100vh;
+  overflow-y:auto;
+}
+
+.sidebar-header{
+  padding:24px 20px 20px;
+  border-bottom:1px solid var(--border);
+}
+
+.logo{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:28px;
+  letter-spacing:0.08em;
+  color:var(--accent);
+  line-height:1;
+  margin-bottom:4px;
+}
+
+.logo-sub{
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+}
+
+.sidebar-section{
+  padding:16px 20px;
+  border-bottom:1px solid var(--border);
+}
+
+.sidebar-label{
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  letter-spacing:0.2em;
+  text-transform:uppercase;
+  margin-bottom:10px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.setting-field{display:flex;flex-direction:column;gap:4px;margin-bottom:10px;}
+.setting-field label{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;}
+.setting-field input{
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:var(--text);
+  padding:7px 10px;
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  outline:none;
+  transition:border-color 0.15s;
+  width:100%;
+}
+.setting-field input:focus{border-color:var(--accent);}
+
+.sidebar-btn{
+  width:100%;
+  background:var(--accent);
+  color:#06080a;
+  border:none;
+  padding:10px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:16px;
+  letter-spacing:0.1em;
+  cursor:pointer;
+  transition:all 0.15s;
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+}
+.sidebar-btn:hover{background:#f5ff33;}
+.sidebar-btn:disabled{background:var(--border-bright);color:var(--muted);cursor:not-allowed;}
+.sidebar-btn.secondary{background:transparent;border:1px solid var(--border-bright);color:var(--muted);font-size:12px;font-family:'DM Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;padding:8px;}
+.sidebar-btn.secondary:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+.sidebar-btn.danger{background:transparent;border:1px solid rgba(255,61,90,0.3);color:var(--red);font-size:12px;font-family:'DM Mono',monospace;letter-spacing:0.08em;text-transform:uppercase;padding:8px;}
+.sidebar-btn.danger:hover{background:var(--red-dim);}
+
+.status-pill{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  padding:6px 0;
+}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--muted);}
+.status-dot.active{background:var(--green);animation:pulse 1.5s infinite;}
+.status-dot.error{background:var(--red);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+
+.quota-display{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  padding:8px 10px;
+  background:var(--bg);
+  border:1px solid var(--border);
+  margin-top:6px;
+}
+.quota-display span{color:var(--accent);font-weight:500;}
+
+.date-display{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  margin-top:8px;
+}
+
+/* MAIN */
+.main{padding:24px;overflow-y:auto;}
+
+.main-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:24px;
+}
+
+.main-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:42px;
+  letter-spacing:0.05em;
+  color:var(--text);
+  line-height:1;
+}
+
+.main-title span{color:var(--accent);}
+
+.header-actions{display:flex;gap:8px;align-items:center;}
+
+.copy-btn{
+  background:var(--green);
+  color:#06080a;
+  border:none;
+  padding:10px 20px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:16px;
+  letter-spacing:0.1em;
+  cursor:pointer;
+  transition:all 0.15s;
+}
+.copy-btn:hover{background:#00ffb3;}
+.copy-btn:disabled{background:var(--border-bright);color:var(--muted);cursor:not-allowed;}
+
+.action-btn{
+  background:transparent;
+  border:1px solid var(--border-bright);
+  color:var(--muted);
+  padding:10px 16px;
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  cursor:pointer;
+  transition:all 0.15s;
+}
+.action-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--accent-dim);}
+
+/* Games grid */
+.games-container{display:flex;flex-direction:column;gap:12px;}
+
+.section-header{
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  letter-spacing:0.25em;
+  text-transform:uppercase;
+  color:var(--muted);
+  margin:16px 0 8px;
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.section-header::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* Game card */
+.game-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-left:3px solid transparent;
+  overflow:hidden;
+  transition:border-color 0.2s;
+}
+.game-card:hover{border-color:var(--border-bright);border-left-color:transparent;}
+.game-card.vp-V{border-left-color:rgba(255,61,90,0.6);}
+.game-card.vp-P{border-left-color:rgba(77,166,255,0.6);}
+
+.card-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:14px 16px 10px;
+  border-bottom:1px solid var(--border);
+}
+
+.card-left{display:flex;flex-direction:column;gap:4px;}
+
+.matchup{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:22px;
+  letter-spacing:0.05em;
+  color:var(--text);
+  line-height:1;
+}
+
+.card-meta{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+}
+
+.pitchers{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--text);
+  opacity:0.7;
+}
+
+.card-right{display:flex;align-items:center;gap:10px;}
+
+/* V/P selector */
+.vp-select{display:flex;}
+.vp-opt{
+  background:transparent;
+  border:1px solid var(--border);
+  color:var(--muted);
+  padding:5px 12px;
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  font-weight:500;
+  letter-spacing:0.12em;
+  cursor:pointer;
+  transition:all 0.15s;
+}
+.vp-opt:first-child{border-right:none;}
+.vp-opt.sel-V{background:var(--red-dim);color:var(--red);border-color:rgba(255,61,90,0.4);}
+.vp-opt.sel-P{background:var(--blue-dim);color:var(--blue);border-color:rgba(77,166,255,0.4);}
+
+.time-badge{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  background:var(--bg);
+  border:1px solid var(--border);
+  padding:4px 10px;
+}
+
+.stats-btn{
+  background:transparent;
+  border:1px solid var(--border);
+  color:var(--muted);
+  padding:5px 12px;
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  letter-spacing:0.1em;
+  text-transform:uppercase;
+  cursor:pointer;
+  transition:all 0.15s;
+}
+.stats-btn:hover{border-color:var(--purple);color:var(--purple);background:rgba(179,136,255,0.06);}
+.stats-btn.loading{color:var(--amber);border-color:var(--amber);animation:pulse 1s infinite;}
+
+/* Lines grid */
+.lines-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:0;
+  border-top:1px solid var(--border);
+}
+
+.line-cell{
+  padding:10px 14px;
+  border-right:1px solid var(--border);
+  background:var(--bg);
+}
+.line-cell:last-child{border-right:none;}
+
+.line-label{
+  font-family:'DM Mono',monospace;
+  font-size:8px;
+  color:var(--muted);
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+  margin-bottom:8px;
+}
+
+.line-pair{display:flex;justify-content:space-between;align-items:flex-end;}
+.line-entry{display:flex;flex-direction:column;gap:2px;}
+.line-entry.right{align-items:flex-end;}
+.line-team{font-size:9px;color:var(--muted);font-family:'DM Mono',monospace;}
+.line-price{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;color:var(--text);}
+.line-price.dog{color:var(--green);}
+.line-price.fav{color:#6a8a9a;}
+.line-open{font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);margin-top:2px;}
+.moved-pos{color:var(--green);}
+.moved-neg{color:var(--red);}
+
+/* Handle/Bet input section */
+.handle-section{
+  padding:10px 14px;
+  border-top:1px solid var(--border);
+  background:var(--surface2);
+}
+
+.handle-grid{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+
+.handle-cell{display:flex;flex-direction:column;gap:4px;}
+
+.handle-label{
+  font-family:'DM Mono',monospace;
+  font-size:8px;
+  color:var(--muted);
+  letter-spacing:0.12em;
+  text-transform:uppercase;
+}
+
+.handle-inputs{display:flex;gap:4px;}
+
+.handle-input{
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:var(--text);
+  padding:5px 8px;
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  width:100%;
+  outline:none;
+  transition:border-color 0.15s;
+  text-align:center;
+}
+.handle-input:focus{border-color:var(--accent);}
+.handle-input::placeholder{color:var(--muted);}
+
+.handle-sublabel{
+  font-family:'DM Mono',monospace;
+  font-size:8px;
+  color:var(--muted);
+  text-align:center;
+}
+
+/* Pitcher stats panel */
+.stats-panel{
+  border-top:1px solid rgba(179,136,255,0.2);
+  background:rgba(179,136,255,0.04);
+  padding:12px 14px;
+}
+
+.stats-header{
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  color:var(--purple);
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+  margin-bottom:10px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+.stats-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+.pitcher-stats{display:flex;flex-direction:column;gap:4px;}
+
+.pitcher-name{
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  color:var(--text);
+  font-weight:500;
+  margin-bottom:4px;
+  padding-bottom:4px;
+  border-bottom:1px solid var(--border);
+}
+
+.stat-row{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+}
+
+.stat-key{color:var(--muted);}
+.stat-val{color:var(--text);font-weight:500;}
+.stat-val.good{color:var(--green);}
+.stat-val.bad{color:var(--red);}
+.stat-val.warn{color:var(--amber);}
+.stat-gap{color:var(--red);font-size:9px;}
+
+.stats-loading{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--purple);
+  animation:pulse 1s infinite;
+  text-align:center;
+  padding:8px;
+}
+
+.stats-error{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--red);
+  padding:8px;
+}
+
+/* Notes */
+.notes-section{
+  border-top:1px solid rgba(232,255,0,0.1);
+  padding:8px 14px;
+  background:rgba(232,255,0,0.03);
+}
+
+.notes-ta{
+  width:100%;
+  height:60px;
+  background:transparent;
+  border:none;
+  border-bottom:1px solid rgba(232,255,0,0.1);
+  color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  font-size:11px;
+  line-height:1.6;
+  resize:none;
+  outline:none;
+  padding:4px 0;
+}
+.notes-ta::placeholder{color:var(--muted);font-style:italic;}
+
+.notes-hint{
+  font-family:'DM Mono',monospace;
+  font-size:8px;
+  color:var(--muted);
+  margin-top:4px;
+  letter-spacing:0.05em;
+}
+
+/* Output */
+.output-section{
+  margin-top:24px;
+  background:var(--surface);
+  border:1px solid var(--border);
+}
+
+.output-header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:12px 16px;
+  border-bottom:1px solid var(--border);
+}
+
+.output-title{
+  font-family:'DM Mono',monospace;
+  font-size:10px;
+  color:var(--muted);
+  letter-spacing:0.15em;
+  text-transform:uppercase;
+}
+
+.output-ta{
+  width:100%;
+  height:400px;
+  background:var(--bg);
+  border:none;
+  color:var(--text);
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  line-height:1.8;
+  padding:16px;
+  resize:vertical;
+  outline:none;
+}
+
+/* Empty state */
+.empty{
+  text-align:center;
+  padding:80px 20px;
+  color:var(--muted);
+}
+.empty-icon{font-size:48px;opacity:0.15;margin-bottom:16px;display:block;font-family:'Bebas Neue',sans-serif;letter-spacing:0.1em;}
+.empty-title{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:0.05em;margin-bottom:8px;color:var(--muted);}
+.empty-sub{font-family:'DM Mono',monospace;font-size:10px;opacity:0.5;line-height:2;letter-spacing:0.05em;}
+
+/* Weather badge */
+.weather-badge{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  font-family:'DM Mono',monospace;
+  font-size:9px;
+  color:var(--muted);
+  background:var(--bg);
+  border:1px solid var(--border);
+  padding:2px 8px;
+}
+
+.weather-badge.wind-out{color:var(--red);border-color:rgba(255,61,90,0.3);}
+.weather-badge.wind-in{color:var(--blue);border-color:rgba(77,166,255,0.3);}
+
+/* Toast */
+.toast{
+  position:fixed;
+  bottom:24px;
+  right:24px;
+  background:var(--green);
+  color:#06080a;
+  padding:10px 20px;
+  font-family:'DM Mono',monospace;
+  font-size:11px;
+  font-weight:500;
+  z-index:1000;
+  animation:slideIn 0.2s ease;
+  display:none;
+}
+@keyframes slideIn{from{transform:translateY(20px);opacity:0;}to{transform:translateY(0);opacity:1;}}
+</style>
+</head>
+<body>
+
+<!-- First-time setup overlay -->
+<div id="setupOverlay" style="display:none;position:fixed;inset:0;background:rgba(6,8,10,0.95);z-index:9999;display:flex;align-items:center;justify-content:center;">
+  <div style="background:#0c0f12;border:1px solid #1a2028;padding:40px;max-width:440px;width:90%;">
+    <div style="font-family:Bebas Neue,sans-serif;font-size:32px;color:#e8ff00;margin-bottom:8px;">MLB AGG</div>
+    <div style="font-family:DM Mono,monospace;font-size:9px;color:#3d5060;letter-spacing:0.2em;text-transform:uppercase;margin-bottom:24px;">First Time Setup</div>
+    <div style="font-family:DM Mono,monospace;font-size:10px;color:#e8edf2;line-height:2;margin-bottom:20px;">
+      Enter your API keys below. They are stored only in your browser — never in the file or sent anywhere except the respective APIs.
+    </div>
+    <div style="margin-bottom:12px;">
+      <div style="font-family:DM Mono,monospace;font-size:9px;color:#3d5060;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px;">Odds API Key</div>
+      <input type="password" id="setupOddsKey" autocomplete="off" placeholder="Paste your Odds API key" style="width:100%;background:#06080a;border:1px solid #1a2028;color:#e8edf2;padding:10px 12px;font-family:DM Mono,monospace;font-size:12px;outline:none;">
+    </div>
+    <div style="margin-bottom:24px;">
+      <div style="font-family:DM Mono,monospace;font-size:9px;color:#3d5060;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px;">Anthropic API Key (optional — for pitcher stats)</div>
+      <input type="password" id="setupAnthKey" autocomplete="off" placeholder="sk-ant-..." style="width:100%;background:#06080a;border:1px solid #1a2028;color:#e8edf2;padding:10px 12px;font-family:DM Mono,monospace;font-size:12px;outline:none;">
+    </div>
+    <button onclick="completeSetup()" style="width:100%;background:#e8ff00;color:#06080a;border:none;padding:12px;font-family:Bebas Neue,sans-serif;font-size:18px;letter-spacing:0.1em;cursor:pointer;">Save & Launch</button>
+    <div style="font-family:DM Mono,monospace;font-size:8px;color:#3d5060;margin-top:12px;line-height:1.8;">Keys stored in browser localStorage only. Never visible in source code. Safe to host publicly on GitHub Pages.</div>
+  </div>
+</div>
+<div class="app">
+
+<!-- SIDEBAR -->
+<div class="sidebar">
+  <div class="sidebar-header">
+    <div class="logo">MLB AGG</div>
+    <div class="logo-sub">Morning Aggregator v1</div>
+    <div class="date-display" id="dateDisplay"></div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">API Keys</div>
+    <div class="setting-field">
+      <label>Odds API Key</label>
+      <input type="password" id="oddsKey" placeholder="Enter and save your Odds API key" autocomplete="off">
+    </div>
+    <div class="setting-field">
+      <label>Anthropic Key (optional)</label>
+      <input type="password" id="anthKey" placeholder="sk-ant-... (for pitcher stats)" autocomplete="off">
+    </div>
+    <button class="sidebar-btn secondary" onclick="saveKeys()">Save Keys</button>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">Slate Controls</div>
+    <button class="sidebar-btn" id="pullBtn" onclick="pullSlate()">⬡ Pull Today's Slate</button>
+    <button class="sidebar-btn secondary" onclick="refreshLines()">↻ Refresh Lines</button>
+    <div class="status-pill">
+      <div class="status-dot" id="statusDot"></div>
+      <span id="statusText">Ready</span>
+    </div>
+    <div class="quota-display">
+      Calls remaining: <span id="quotaDisplay">—</span>
+    </div>
+  </div>
+
+  <div class="sidebar-section">
+    <div class="sidebar-label">Output</div>
+    <button class="sidebar-btn secondary" onclick="generateOutput()">Generate Slate Text</button>
+    <button class="sidebar-btn secondary" onclick="copyOutput()">Copy to Clipboard</button>
+    <button class="sidebar-btn danger" onclick="clearAll()">Clear All</button>
+  </div>
+
+  <div class="sidebar-section" style="flex:1">
+    <div class="sidebar-label">Instructions</div>
+    <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);line-height:2;letter-spacing:0.03em;">
+      1. Pull slate — gets games, times, lines<br>
+      2. Set V/P on each game<br>
+      3. Enter handle/bet % from DKN<br>
+      4. Add weather if available<br>
+      5. Click pitcher stats button<br>
+      6. Add your notes<br>
+      7. Generate + copy to Claude
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+  <div class="main-header">
+    <div class="main-title">TODAY'S <span>SLATE</span></div>
+    <div class="header-actions">
+      <button class="action-btn" onclick="generateOutput()">Generate Output</button>
+      <button class="copy-btn" id="copyBtn" onclick="copyOutput()" disabled>Copy Slate</button>
+    </div>
+  </div>
+
+  <div id="gamesContainer">
+    <div class="empty">
+      <span class="empty-icon">MLB AGG</span>
+      <div class="empty-title">Pull Today's Slate</div>
+      <div class="empty-sub">
+        Add your Odds API key in the sidebar<br>
+        Hit Pull Today's Slate to load all games<br>
+        Enter handle/bet % from DraftKings Network<br>
+        Pull pitcher stats with one click per game
+      </div>
+    </div>
+  </div>
+
+  <div id="outputSection" style="display:none" class="output-section">
+    <div class="output-header">
+      <div class="output-title">Generated Slate — Ready to paste into Claude</div>
+      <button class="action-btn" onclick="copyOutput()">Copy</button>
+    </div>
+    <textarea class="output-ta" id="outputText" readonly></textarea>
+  </div>
+</div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let games = [];
+let oddsKey = localStorage.getItem('oddsKey') || '';
+let anthKey = localStorage.getItem('anthKey') || '';
+let gameNotes = JSON.parse(localStorage.getItem('gameNotes') || '{}');
+let gameVP = JSON.parse(localStorage.getItem('gameVP') || '{}');
+let gameHandle = JSON.parse(localStorage.getItem('gameHandle') || '{}');
+let gameWeather = JSON.parse(localStorage.getItem('gameWeather') || '{}');
+let gamePitchers = JSON.parse(localStorage.getItem('gamePitchers') || '{}');
+let gameStats = {};
+
+// Init — show setup overlay if no keys saved
+updateDate();
+if (!oddsKey) {
+  document.getElementById('setupOverlay').style.display = 'flex';
+} else {
+  document.getElementById('setupOverlay').style.display = 'none';
+  // Show masked placeholder instead of actual key value
+  document.getElementById('oddsKey').placeholder = 'Key saved — enter new key to update';
+  document.getElementById('anthKey').placeholder = anthKey ? 'Key saved — enter new key to update' : 'sk-ant-... (optional)';
+}
+
+function completeSetup() {
+  const ok = document.getElementById('setupOddsKey').value.trim();
+  const ak = document.getElementById('setupAnthKey').value.trim();
+  if (!ok) { alert('Odds API key is required'); return; }
+  oddsKey = ok;
+  anthKey = ak;
+  localStorage.setItem('oddsKey', ok);
+  if (ak) localStorage.setItem('anthKey', ak);
+  document.getElementById('setupOverlay').style.display = 'none';
+  document.getElementById('oddsKey').placeholder = 'Key saved — enter new key to update';
+  document.getElementById('anthKey').placeholder = ak ? 'Key saved — enter new key to update' : 'sk-ant-... (optional)';
+  showToast('Keys saved — ready to pull slate ✓');
+}
+
+function updateDate() {
+  const now = new Date();
+  document.getElementById('dateDisplay').textContent =
+    now.toLocaleDateString('en-US', { weekday:'long', month:'short', day:'numeric', year:'numeric' });
+}
+
+function saveKeys() {
+  const newOdds = document.getElementById('oddsKey').value.trim();
+  const newAnth = document.getElementById('anthKey').value.trim();
+  if (newOdds) { oddsKey = newOdds; localStorage.setItem('oddsKey', newOdds); }
+  if (newAnth) { anthKey = newAnth; localStorage.setItem('anthKey', newAnth); }
+  // Clear fields after saving so key is never visible
+  document.getElementById('oddsKey').value = '';
+  document.getElementById('anthKey').value = '';
+  document.getElementById('oddsKey').placeholder = 'Key saved — enter new key to update';
+  document.getElementById('anthKey').placeholder = 'Key saved — enter new key to update';
+  showToast('Keys saved ✓');
+}
+
+function showToast(msg, dur=2000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, dur);
+}
+
+function setStatus(text, state='idle') {
+  const dot = document.getElementById('statusDot');
+  const st = document.getElementById('statusText');
+  st.textContent = text;
+  dot.className = 'status-dot' + (state === 'active' ? ' active' : state === 'error' ? ' error' : '');
+}
+
+// ── TEAM HELPERS ──────────────────────────────────────────────────────────────
+const ABBR = {
+  'Arizona Diamondbacks':'ARI','Athletics':'ATH','Oakland Athletics':'ATH',
+  'Atlanta Braves':'ATL','Baltimore Orioles':'BAL','Boston Red Sox':'BOS',
+  'Chicago Cubs':'CHC','Chicago White Sox':'CWS','Cincinnati Reds':'CIN',
+  'Cleveland Guardians':'CLE','Colorado Rockies':'COL','Detroit Tigers':'DET',
+  'Houston Astros':'HOU','Kansas City Royals':'KC','Los Angeles Angels':'LAA',
+  'Los Angeles Dodgers':'LAD','Miami Marlins':'MIA','Milwaukee Brewers':'MIL',
+  'Minnesota Twins':'MIN','New York Mets':'NYM','New York Yankees':'NYY',
+  'Philadelphia Phillies':'PHI','Pittsburgh Pirates':'PIT','San Diego Padres':'SD',
+  'Seattle Mariners':'SEA','San Francisco Giants':'SF','St. Louis Cardinals':'STL',
+  'Tampa Bay Rays':'TB','Texas Rangers':'TEX','Toronto Blue Jays':'TOR',
+  'Washington Nationals':'WSH'
+};
+
+function abbr(fullName) {
+  for (const [k,v] of Object.entries(ABBR)) {
+    if (fullName.includes(k.split(' ').slice(-1)[0]) || fullName === k) return v;
+  }
+  return fullName.split(' ').slice(-1)[0].substring(0,3).toUpperCase();
+}
+
+function fmt(n) { return n == null ? '—' : n > 0 ? `+${n}` : `${n}`; }
+
+function getOut(game, market, name) {
+  const dk = (game.bookmakers||[]).find(b=>b.key==='draftkings');
+  if (!dk) return null;
+  const m = (dk.markets||[]).find(x=>x.key===market);
+  if (!m) return null;
+  return (m.outcomes||[]).find(o=>o.name===name)||null;
+}
+
+function priceClass(p) { return p==null?'':''+p>0?'dog':'fav'; }
+
+function gameKey(g) {
+  return `${abbr(g.away_team)}@${abbr(g.home_team)}`;
+}
+
+// ── PULL SLATE ─────────────────────────────────────────────────────────────────
+async function pullSlate() {
+  if (!oddsKey) { showToast('Add Odds API key first'); return; }
+  const btn = document.getElementById('pullBtn');
+  btn.disabled = true;
+  setStatus('Pulling slate...', 'active');
+
+  try {
+    const [oddsRes, scoresRes] = await Promise.all([
+      fetch(`https://api.the-odds-api.com/v4/sports/baseball_mlb/odds/?apiKey=${oddsKey}&regions=us&markets=h2h,spreads,totals&bookmakers=draftkings&oddsFormat=american`),
+      fetch(`https://api.the-odds-api.com/v4/sports/baseball_mlb/scores/?apiKey=${oddsKey}&daysFrom=1`)
+    ]);
+
+    const rem = oddsRes.headers.get('x-requests-remaining');
+    if (rem) document.getElementById('quotaDisplay').textContent = rem;
+
+    if (!oddsRes.ok) throw new Error('Odds API ' + oddsRes.status);
+
+    const odds = await oddsRes.json();
+    const scores = await scoresRes.json();
+    const scoresMap = {};
+    scores.forEach(s => { scoresMap[s.id] = s; });
+
+    // Show upcoming games only — excludes live and completed, next 48 hours
+    const now = new Date();
+    const window48h = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+
+    games = odds
+      .filter(g => {
+        const t = new Date(g.commence_time);
+        const sd = scoresMap[g.id];
+        const isComplete = sd && sd.completed;
+        // Only upcoming games that havent started
+        return t > now && t <= window48h && !isComplete;
+      })
+      .map(g => ({ ...g, scoreData: scoresMap[g.id] || null }))
+      .sort((a,b) => new Date(a.commence_time) - new Date(b.commence_time));
+
+    setStatus(`${games.length} games loaded`, 'active');
+    renderGames();
+    document.getElementById('copyBtn').disabled = false;
+
+  } catch(e) {
+    setStatus('Error: ' + e.message, 'error');
+    showToast('Error: ' + e.message);
+  }
+
+  btn.disabled = false;
+}
+
+async function refreshLines() {
+  if (!games.length) { showToast('Pull slate first'); return; }
+  setStatus('Refreshing lines...', 'active');
+
+  try {
+    const res = await fetch(`https://api.the-odds-api.com/v4/sports/baseball_mlb/odds/?apiKey=${oddsKey}&regions=us&markets=h2h,spreads,totals&bookmakers=draftkings&oddsFormat=american`);
+    const rem = res.headers.get('x-requests-remaining');
+    if (rem) document.getElementById('quotaDisplay').textContent = rem;
+    const odds = await res.json();
+
+    // Update existing games with fresh lines
+    games = games.map(g => {
+      const updated = odds.find(o => o.id === g.id);
+      return updated ? { ...g, bookmakers: updated.bookmakers } : g;
+    });
+
+    renderGames();
+    setStatus(`Lines refreshed`, 'active');
+    showToast('Lines updated ✓');
+  } catch(e) {
+    setStatus('Refresh failed', 'error');
+  }
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function renderGames() {
+  const container = document.getElementById('gamesContainer');
+  if (!games.length) return;
+
+  const html = games.map(renderCard).join('');
+  container.innerHTML = `<div class="games-container">${html}</div>`;
+}
+
+function renderCard(g) {
+  const key = gameKey(g);
+  const aw = abbr(g.away_team);
+  const hm = abbr(g.home_team);
+  const gameTime = new Date(g.commence_time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+  const vp = gameVP[key] || null;
+  const notes = gameNotes[key] || '';
+  const handle = gameHandle[key] || {};
+  const weather = gameWeather[key] || '';
+  const pitchers = gamePitchers[key] || { away: '', home: '' };
+  const stats = gameStats[key] || null;
+
+  const awML = getOut(g, 'h2h', g.away_team);
+  const hmML = getOut(g, 'h2h', g.home_team);
+  const awRL = getOut(g, 'spreads', g.away_team);
+  const hmRL = getOut(g, 'spreads', g.home_team);
+  const ov = getOut(g, 'totals', 'Over');
+  const un = getOut(g, 'totals', 'Under');
+
+  const pitcherLine = pitchers.away && pitchers.home
+    ? `<span class="pitchers">${pitchers.away} vs ${pitchers.home}</span>`
+    : `<input class="handle-input" style="width:120px" placeholder="Away pitcher" onchange="savePitcher('${key}','away',this.value)"> vs <input class="handle-input" style="width:120px" placeholder="Home pitcher" onchange="savePitcher('${key}','home',this.value)">`;
+
+  const statsPanel = stats
+    ? renderStatsPanel(stats, pitchers, aw, hm)
+    : '';
+
+  return `
+<div class="game-card ${vp ? 'vp-'+vp : ''}" id="card-${key}">
+  <div class="card-header">
+    <div class="card-left">
+      <div class="matchup">${aw} @ ${hm}</div>
+      <div class="card-meta">
+        <span>${gameTime} ET</span>
+        ${g.scoreData ? '<span>·</span><span style="color:var(--red)">LIVE</span>' : ''}
+        <span>·</span>
+        ${pitcherLine}
+      </div>
+    </div>
+    <div class="card-right">
+      <div class="vp-select">
+        <button class="vp-opt ${vp==='V'?'sel-V':''}" onclick="setVP('${key}','V')">V</button>
+        <button class="vp-opt ${vp==='P'?'sel-P':''}" onclick="setVP('${key}','P')">P</button>
+      </div>
+      <div class="time-badge">${gameTime}</div>
+      <button class="stats-btn" id="statsbtn-${key}" onclick="pullPitcherStats('${key}')">⚡ Pitcher Stats</button>
+    </div>
+  </div>
+
+  <div class="lines-grid">
+    <div class="line-cell">
+      <div class="line-label">Moneyline</div>
+      <div class="line-pair">
+        <div class="line-entry">
+          <div class="line-team">${aw}</div>
+          <div class="line-price ${awML?.price>0?'dog':'fav'}">${fmt(awML?.price)}</div>
+        </div>
+        <div class="line-entry right">
+          <div class="line-team">${hm}</div>
+          <div class="line-price ${hmML?.price>0?'dog':'fav'}">${fmt(hmML?.price)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="line-cell">
+      <div class="line-label">Run Line</div>
+      <div class="line-pair">
+        <div class="line-entry">
+          <div class="line-team">${aw} ${awRL?(awRL.point>0?'+':'')+awRL.point:''}</div>
+          <div class="line-price">${fmt(awRL?.price)}</div>
+        </div>
+        <div class="line-entry right">
+          <div class="line-team">${hm} ${hmRL?(hmRL.point>0?'+':'')+hmRL.point:''}</div>
+          <div class="line-price">${fmt(hmRL?.price)}</div>
+        </div>
+      </div>
+    </div>
+    <div class="line-cell">
+      <div class="line-label">Total ${ov?.point??''}</div>
+      <div class="line-pair">
+        <div class="line-entry">
+          <div class="line-team">Over</div>
+          <div class="line-price">${fmt(ov?.price)}</div>
+        </div>
+        <div class="line-entry right">
+          <div class="line-team">Under</div>
+          <div class="line-price">${fmt(un?.price)}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Handle/Bet Input -->
+  <div class="handle-section">
+    <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:0.15em;text-transform:uppercase;margin-bottom:8px;">Handle & Bet % — Enter from DraftKings Network</div>
+    <div class="handle-grid">
+      <div class="handle-cell">
+        <div class="handle-label">ML Handle / Bet %</div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${aw} H%" value="${handle.mlAwayH||''}" onchange="saveHandle('${key}','mlAwayH',this.value)">
+            <div class="handle-sublabel">${aw} Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${aw} B%" value="${handle.mlAwayB||''}" onchange="saveHandle('${key}','mlAwayB',this.value)">
+            <div class="handle-sublabel">${aw} Bet</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${hm} H%" value="${handle.mlHomeH||''}" onchange="saveHandle('${key}','mlHomeH',this.value)">
+            <div class="handle-sublabel">${hm} Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${hm} B%" value="${handle.mlHomeB||''}" onchange="saveHandle('${key}','mlHomeB',this.value)">
+            <div class="handle-sublabel">${hm} Bet</div>
+          </div>
+        </div>
+      </div>
+      <div class="handle-cell">
+        <div class="handle-label">Spread Handle / Bet %</div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${aw} H%" value="${handle.rlAwayH||''}" onchange="saveHandle('${key}','rlAwayH',this.value)">
+            <div class="handle-sublabel">${aw} Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${aw} B%" value="${handle.rlAwayB||''}" onchange="saveHandle('${key}','rlAwayB',this.value)">
+            <div class="handle-sublabel">${aw} Bet</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${hm} H%" value="${handle.rlHomeH||''}" onchange="saveHandle('${key}','rlHomeH',this.value)">
+            <div class="handle-sublabel">${hm} Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="${hm} B%" value="${handle.rlHomeB||''}" onchange="saveHandle('${key}','rlHomeB',this.value)">
+            <div class="handle-sublabel">${hm} Bet</div>
+          </div>
+        </div>
+      </div>
+      <div class="handle-cell">
+        <div class="handle-label">Total Handle / Bet %</div>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <div style="flex:1">
+            <input class="handle-input" placeholder="O H%" value="${handle.totOverH||''}" onchange="saveHandle('${key}','totOverH',this.value)">
+            <div class="handle-sublabel">Over Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="O B%" value="${handle.totOverB||''}" onchange="saveHandle('${key}','totOverB',this.value)">
+            <div class="handle-sublabel">Over Bet</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="U H%" value="${handle.totUnderH||''}" onchange="saveHandle('${key}','totUnderH',this.value)">
+            <div class="handle-sublabel">Under Handle</div>
+          </div>
+          <div style="flex:1">
+            <input class="handle-input" placeholder="U B%" value="${handle.totUnderB||''}" onchange="saveHandle('${key}','totUnderB',this.value)">
+            <div class="handle-sublabel">Under Bet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- Weather -->
+    <div style="margin-top:8px;display:flex;align-items:center;gap:8px;">
+      <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:0.12em;text-transform:uppercase;white-space:nowrap;">Weather:</div>
+      <input class="handle-input" style="flex:1" placeholder="e.g. 10mph OUT (72F) or 8mph IN to left (65F)" value="${weather}" onchange="saveWeather('${key}',this.value)">
+    </div>
+  </div>
+
+  ${statsPanel}
+
+  <!-- Notes -->
+  <div class="notes-section">
+    <textarea class="notes-ta" placeholder="Pre-game notes — psychological read, V/P trap identification, watch items for live scanner..." onchange="saveNote('${key}',this.value)">${notes}</textarea>
+    <div class="notes-hint">Notes feed directly into live scanner alert analysis</div>
+  </div>
+</div>`;
+}
+
+function renderStatsPanel(stats, pitchers, aw, hm) {
+  const renderPStats = (ps, name) => {
+    if (!ps) return `<div class="pitcher-stats"><div class="pitcher-name">${name} — No data</div></div>`;
+    const eraGap = ps.era && ps.xera ? (parseFloat(ps.era) - parseFloat(ps.xera)).toFixed(2) : null;
+    const gapLabel = eraGap ? (parseFloat(eraGap) > 0.5 ? '▲ ERA inflated' : parseFloat(eraGap) < -0.5 ? '▼ ERA deflated' : '≈ aligned') : '';
+    const gapColor = eraGap ? (parseFloat(eraGap) > 0.5 ? 'bad' : parseFloat(eraGap) < -0.5 ? 'good' : '') : '';
+
+    return `<div class="pitcher-stats">
+      <div class="pitcher-name">${name}</div>
+      ${ps.record ? `<div class="stat-row"><span class="stat-key">Record</span><span class="stat-val">${ps.record}</span></div>` : ''}
+      ${ps.era ? `<div class="stat-row"><span class="stat-key">ERA</span><span class="stat-val ${parseFloat(ps.era)<3.5?'good':parseFloat(ps.era)>5?'bad':'warn'}">${ps.era}</span></div>` : ''}
+      ${ps.xera ? `<div class="stat-row"><span class="stat-key">xERA</span><span class="stat-val ${parseFloat(ps.xera)<3.5?'good':parseFloat(ps.xera)>5?'bad':'warn'}">${ps.xera} ${eraGap?`<span class="stat-gap">(${eraGap>0?'+':''}${eraGap} ${gapLabel})</span>`:''}</span></div>` : ''}
+      ${ps.whip ? `<div class="stat-row"><span class="stat-key">WHIP</span><span class="stat-val ${parseFloat(ps.whip)<1.2?'good':parseFloat(ps.whip)>1.4?'bad':'warn'}">${ps.whip}</span></div>` : ''}
+      ${ps.kpct ? `<div class="stat-row"><span class="stat-key">K%</span><span class="stat-val ${parseFloat(ps.kpct)>25?'good':parseFloat(ps.kpct)<18?'bad':'warn'}">${ps.kpct}%</span></div>` : ''}
+      ${ps.bbpct ? `<div class="stat-row"><span class="stat-key">BB%</span><span class="stat-val ${parseFloat(ps.bbpct)<7?'good':parseFloat(ps.bbpct)>10?'bad':'warn'}">${ps.bbpct}%</span></div>` : ''}
+      ${ps.gbpct ? `<div class="stat-row"><span class="stat-key">GB%</span><span class="stat-val">${ps.gbpct}%</span></div>` : ''}
+      ${ps.fbpct ? `<div class="stat-row"><span class="stat-key">FB%</span><span class="stat-val">${ps.fbpct}%</span></div>` : ''}
+      ${ps.hardhit ? `<div class="stat-row"><span class="stat-key">Hard Hit%</span><span class="stat-val ${parseFloat(ps.hardhit)>40?'bad':parseFloat(ps.hardhit)<33?'good':'warn'}">${ps.hardhit}%</span></div>` : ''}
+      ${ps.qs ? `<div class="stat-row"><span class="stat-key">Quality Starts</span><span class="stat-val">${ps.qs}</span></div>` : ''}
+    </div>`;
+  };
+
+  return `<div class="stats-panel">
+    <div class="stats-header">⚡ Pitcher Stats</div>
+    <div class="stats-grid">
+      ${renderPStats(stats.away, pitchers.away || aw + ' Starter')}
+      ${renderPStats(stats.home, pitchers.home || hm + ' Starter')}
+    </div>
+  </div>`;
+}
+
+// ── PITCHER STATS ─────────────────────────────────────────────────────────────
+async function pullPitcherStats(key) {
+  if (!anthKey) { showToast('Add Anthropic API key for stats'); return; }
+
+  const g = games.find(x => gameKey(x) === key);
+  if (!g) return;
+
+  const btn = document.getElementById(`statsbtn-${key}`);
+  btn.className = 'stats-btn loading';
+  btn.textContent = '⟳ Pulling...';
+
+  const pitchers = gamePitchers[key] || { away: '', home: '' };
+  const aw = abbr(g.away_team);
+  const hm = abbr(g.home_team);
+  const awP = pitchers.away || `${aw} starting pitcher`;
+  const hmP = pitchers.home || `${hm} starting pitcher`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+        messages: [{
+          role: 'user',
+          content: `Search for 2026 MLB season stats for these two pitchers and return ONLY a JSON object, no other text:
+
+Pitcher 1: ${awP} (${g.away_team})
+Pitcher 2: ${hmP} (${g.home_team})
+
+Search Baseball Savant and FanGraphs for current 2026 season stats.
+
+Return this exact JSON structure:
+{
+  "away": {
+    "name": "pitcher name",
+    "record": "W-L",
+    "era": "0.00",
+    "xera": "0.00",
+    "whip": "0.00",
+    "kpct": "00.0",
+    "bbpct": "0.0",
+    "gbpct": "00.0",
+    "fbpct": "00.0",
+    "hardhit": "00.0",
+    "qs": "X of Y starts"
+  },
+  "home": {
+    "name": "pitcher name",
+    "record": "W-L",
+    "era": "0.00",
+    "xera": "0.00",
+    "whip": "0.00",
+    "kpct": "00.0",
+    "bbpct": "0.0",
+    "gbpct": "00.0",
+    "fbpct": "00.0",
+    "hardhit": "00.0",
+    "qs": "X of Y starts"
+  }
+}
+
+Return ONLY the JSON. No markdown, no explanation.`
+        }]
+      })
+    });
+
+    const data = await res.json();
+    let parsed = null;
+
+    for (const block of (data.content || [])) {
+      if (block.type === 'text') {
+        try {
+          const clean = block.text.replace(/```json|```/g, '').trim();
+          const jsonMatch = clean.match(/\{[\s\S]*\}/);
+          if (jsonMatch) { parsed = JSON.parse(jsonMatch[0]); break; }
+        } catch(e) {}
+      }
+    }
+
+    if (parsed) {
+      gameStats[key] = parsed;
+      // Update pitcher names if we got them
+      if (parsed.away?.name && !pitchers.away) {
+        gamePitchers[key] = { ...gamePitchers[key], away: parsed.away.name };
+      }
+      if (parsed.home?.name && !pitchers.home) {
+        gamePitchers[key] = { ...gamePitchers[key], home: parsed.home.name };
+      }
+      localStorage.setItem('gamePitchers', JSON.stringify(gamePitchers));
+      renderGames();
+      showToast('Stats loaded ✓');
+    } else {
+      throw new Error('Could not parse stats response');
+    }
+
+  } catch(e) {
+    btn.className = 'stats-btn';
+    btn.textContent = '⚡ Pitcher Stats';
+    showToast('Stats pull failed — try again');
+  }
+}
+
+// ── SAVE HELPERS ──────────────────────────────────────────────────────────────
+function setVP(key, vp) {
+  gameVP[key] = gameVP[key] === vp ? null : vp;
+  localStorage.setItem('gameVP', JSON.stringify(gameVP));
+  const card = document.getElementById('card-' + key);
+  if (!card) return;
+  card.className = 'game-card' + (gameVP[key] ? ' vp-' + gameVP[key] : '');
+  card.querySelectorAll('.vp-opt').forEach(b => {
+    b.className = 'vp-opt' + (b.textContent === gameVP[key] ? ' sel-' + gameVP[key] : '');
+  });
+}
+
+function saveHandle(key, field, val) {
+  if (!gameHandle[key]) gameHandle[key] = {};
+  gameHandle[key][field] = val;
+  localStorage.setItem('gameHandle', JSON.stringify(gameHandle));
+}
+
+function saveNote(key, val) {
+  gameNotes[key] = val;
+  localStorage.setItem('gameNotes', JSON.stringify(gameNotes));
+}
+
+function saveWeather(key, val) {
+  gameWeather[key] = val;
+  localStorage.setItem('gameWeather', JSON.stringify(gameWeather));
+}
+
+function savePitcher(key, side, val) {
+  if (!gamePitchers[key]) gamePitchers[key] = { away: '', home: '' };
+  gamePitchers[key][side] = val;
+  localStorage.setItem('gamePitchers', JSON.stringify(gamePitchers));
+}
+
+// ── OUTPUT GENERATION ─────────────────────────────────────────────────────────
+function generateOutput() {
+  if (!games.length) { showToast('Pull slate first'); return; }
+
+  let output = '';
+
+  for (const g of games) {
+    const key = gameKey(g);
+    const aw = abbr(g.away_team);
+    const hm = abbr(g.home_team);
+    const vp = gameVP[key] || '?';
+    const handle = gameHandle[key] || {};
+    const weather = gameWeather[key] || 'No weather data';
+    const pitchers = gamePitchers[key] || { away: '', home: '' };
+    const notes = gameNotes[key] || '';
+    const stats = gameStats[key] || null;
+    const gameTime = new Date(g.commence_time).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+
+    const awML = getOut(g, 'h2h', g.away_team);
+    const hmML = getOut(g, 'h2h', g.home_team);
+    const awRL = getOut(g, 'spreads', g.away_team);
+    const hmRL = getOut(g, 'spreads', g.home_team);
+    const ov = getOut(g, 'totals', 'Over');
+    const un = getOut(g, 'totals', 'Under');
+
+    const pitcherStr = pitchers.away && pitchers.home
+      ? ` (${pitchers.away} vs ${pitchers.home})` : '';
+
+    output += `(${vp}) ${aw} @ ${hm} ${gameTime}${pitcherStr}\n`;
+
+    // Handle/Bet lines
+    if (handle.mlAwayH || handle.mlAwayB) {
+      output += `ML: ${aw} Handle ${handle.mlAwayH||'?'}% Bet ${handle.mlAwayB||'?'}% ${hm} Handle ${handle.mlHomeH||'?'}% Bet ${handle.mlHomeB||'?'}%\n`;
+    }
+    if (handle.rlAwayH || handle.rlAwayB) {
+      output += `Spread: ${aw} Handle ${handle.rlAwayH||'?'}% Bet ${handle.rlAwayB||'?'}% ${hm} Handle ${handle.rlHomeH||'?'}% Bet ${handle.rlHomeB||'?'}%\n`;
+    }
+    if (handle.totOverH || handle.totOverB) {
+      output += `Total: o${ov?.point??'?'} Handle ${handle.totOverH||'?'}% Bet ${handle.totOverB||'?'}% u${un?.point??'?'} Handle ${handle.totUnderH||'?'}% Bet ${handle.totUnderB||'?'}%\n`;
+    }
+
+    // Current lines
+    output += `ML Current: ${aw} ${fmt(awML?.price)} ${hm} ${fmt(hmML?.price)}\n`;
+    output += `Spread Current: ${aw} ${awRL?(awRL.point>0?'+':'')+awRL.point:'—'} (${fmt(awRL?.price)}) ${hm} ${hmRL?(hmRL.point>0?'+':'')+hmRL.point:'—'} (${fmt(hmRL?.price)})\n`;
+    output += `Total Current: o${ov?.point??'?'} (${fmt(ov?.price)}) u${un?.point??'?'} (${fmt(un?.price)})\n`;
+
+    // Weather
+    output += `Wind: ${weather}\n`;
+
+    // Pitcher stats
+    if (stats) {
+      if (stats.away) {
+        const p = stats.away;
+        output += `${pitchers.away||aw+' P'}: ERA ${p.era||'?'} xERA ${p.xera||'?'} WHIP ${p.whip||'?'} K% ${p.kpct||'?'} BB% ${p.bbpct||'?'} GB% ${p.gbpct||'?'} Hard Hit% ${p.hardhit||'?'} QS ${p.qs||'?'}\n`;
+      }
+      if (stats.home) {
+        const p = stats.home;
+        output += `${pitchers.home||hm+' P'}: ERA ${p.era||'?'} xERA ${p.xera||'?'} WHIP ${p.whip||'?'} K% ${p.kpct||'?'} BB% ${p.bbpct||'?'} GB% ${p.gbpct||'?'} Hard Hit% ${p.hardhit||'?'} QS ${p.qs||'?'}\n`;
+      }
+    }
+
+    // Notes
+    if (notes.trim()) {
+      output += `Notes: ${notes.trim()}\n`;
+    }
+
+    output += '\n';
+  }
+
+  document.getElementById('outputText').value = output.trim();
+  document.getElementById('outputSection').style.display = 'block';
+  document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
+  showToast('Output generated ✓');
+}
+
+async function copyOutput() {
+  generateOutput();
+  const text = document.getElementById('outputText').value;
+  if (!text) { showToast('Generate output first'); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Copied to clipboard ✓');
+  } catch(e) {
+    showToast('Copy failed — select and copy manually');
+  }
+}
+
+function clearAll() {
+  if (!confirm('Clear all games and data for today?')) return;
+  games = [];
+  gameNotes = {};
+  gameVP = {};
+  gameHandle = {};
+  gameWeather = {};
+  gamePitchers = {};
+  gameStats = {};
+  localStorage.removeItem('gameNotes');
+  localStorage.removeItem('gameVP');
+  localStorage.removeItem('gameHandle');
+  localStorage.removeItem('gameWeather');
+  localStorage.removeItem('gamePitchers');
+  document.getElementById('gamesContainer').innerHTML = `<div class="empty"><span class="empty-icon">MLB AGG</span><div class="empty-title">Cleared</div><div class="empty-sub">Pull slate to start fresh</div></div>`;
+  document.getElementById('outputSection').style.display = 'none';
+  document.getElementById('copyBtn').disabled = true;
+  setStatus('Ready');
+  showToast('Cleared ✓');
+}
+</script>
+</body>
+</html>
